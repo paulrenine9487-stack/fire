@@ -3,6 +3,7 @@ import Reviews from "../components/Reviews";
 import NewsLetter from "../components/NewsLetter";
 import StoreProductCard from "../components/StoreProductCard";
 import ProductGridSkeleton from "../components/ProductGridSkeleton";
+import { API_BASE_URL } from "../config/api";
 
 export default function NewArrivals() {
   const [products, setProducts] = useState([]);
@@ -11,7 +12,7 @@ export default function NewArrivals() {
   useEffect(() => {
     const fetchNewArrivals = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/products/new-arrivals");
+        const res = await fetch(`${API_BASE_URL}/api/products/new-arrivals`);
         const data = await res.json();
         setProducts(Array.isArray(data) ? data : []);
       } catch (err) {

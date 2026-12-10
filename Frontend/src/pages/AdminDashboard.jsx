@@ -15,6 +15,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useSiteSettings } from "../context/SiteSettingsContext";
 import { analyzeSeo } from "../utils/seoAnalyzer";
+import { API_BASE_URL } from "../config/api";
 import AdminProductsPanel from "../components/admin/AdminProductsPanel";
 import {
   AdminSeoPanel,
@@ -62,7 +63,7 @@ export default function AdminDashboard() {
 
   const loadProducts = useCallback(async () => {
     try {
-      const res = await fetch("http://localhost:5000/api/products");
+      const res = await fetch(`${API_BASE_URL}/api/products`);
       const data = await res.json();
       setProducts(Array.isArray(data) ? data : []);
     } catch {
@@ -72,7 +73,7 @@ export default function AdminDashboard() {
 
   const loadOrders = useCallback(async () => {
     try {
-      const res = await fetch("http://localhost:5000/api/orders");
+      const res = await fetch(`${API_BASE_URL}/api/orders`);
       const data = await res.json();
       setOrders(Array.isArray(data) ? data : []);
     } catch {
@@ -83,7 +84,7 @@ export default function AdminDashboard() {
   const loadAdminBundle = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch("http://localhost:5000/api/settings/admin", {
+      const res = await fetch(`${API_BASE_URL}/api/settings/admin`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!res.ok) return;
@@ -105,7 +106,7 @@ export default function AdminDashboard() {
     setSavingSection(true);
     setSaveBanner("");
     try {
-      const res = await fetch(`http://localhost:5000/api/settings/${section}`, {
+      const res = await fetch(`${API_BASE_URL}/api/settings/${section}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -138,7 +139,7 @@ export default function AdminDashboard() {
 
   const updateOrderStatus = async (orderId, status) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/orders/${orderId}/status`, {
+      const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/status`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status })

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { API_BASE_URL } from "../config/api";
 
 export default function AddReview() {
   const [rating, setRating] = useState(5);
@@ -10,7 +11,7 @@ export default function AddReview() {
 
 const submitReview = async () => {
   try {
-    const res = await fetch("http://localhost:5000/api/reviews", {
+    const res = await fetch(`${API_BASE_URL}/api/reviews`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

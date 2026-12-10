@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "./AuthContext";
+import { API_BASE_URL } from "../config/api";
 
 function parseStoredUser() {
   try {
@@ -55,7 +56,7 @@ export function AuthProvider({ children }) {
         return;
       }
       try {
-        const res = await fetch(`http://localhost:5000/api/cart/${activeUser.id}`);
+        const res = await fetch(`${API_BASE_URL}/api/cart/${activeUser.id}`);
         const data = await res.json();
         if (Array.isArray(data)) {
           const totalQty = data.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
@@ -74,7 +75,7 @@ export function AuthProvider({ children }) {
     if (!user?.id) return;
     let cancelled = false;
 
-    fetch(`http://localhost:5000/api/cart/${user.id}`)
+    fetch(`${API_BASE_URL}/api/cart/${user.id}`)
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
@@ -100,7 +101,7 @@ export function AuthProvider({ children }) {
       const productId = product?.id || product?._id;
       if (!targetUser?.id || !productId) return false;
 
-      const res = await fetch("http://localhost:5000/api/cart/add", {
+      const res = await fetch(`${API_BASE_URL}/api/cart/add`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FiCheckCircle, FiStar } from "react-icons/fi";
 import Reveal from "./Reveal";
+import { API_BASE_URL } from "../config/api";
 
 export default function Reviews() {
   const [reviews, setReviews] = useState([]);
@@ -8,7 +9,7 @@ export default function Reviews() {
   useEffect(() => {
     const loadReviews = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/reviews");
+        const res = await fetch(`${API_BASE_URL}/api/reviews`);
         const data = await res.json();
         setReviews(Array.isArray(data) ? data : []);
       } catch (err) {

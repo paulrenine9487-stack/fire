@@ -20,9 +20,9 @@ router.post("/register", async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existingUser = db
-      .prepare("SELECT id FROM users WHERE email = ?")
-      .get(normalizedEmail);
+    const existingUser = await db.get("SELECT id FROM users WHERE email = ?", [
+      normalizedEmail
+    ]);
 
     if (existingUser) {
       return res.status(400).json({ message: "User already exists" });
@@ -30,13 +30,12 @@ router.post("/register", async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const result = db
-      .prepare(
-        "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, 'user')"
-      )
-      .run(name.trim(), normalizedEmail, (phone || "").trim(), hashedPassword);
+    const result = await db.run(
+      "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, 'user')",
+      [name.trim(), normalizedEmail, (phone || "").trim(), hashedPassword]
+    );
 
-    const userId = Number(result.lastInsertRowid);
+    const userId = result.insertId;
     const token = jwt.sign({ id: userId, role: "user" }, JWT_SECRET, {
       expiresIn: "1d"
     });
@@ -68,9 +67,10 @@ router.post("/login", async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const user = db
-      .prepare("SELECT id, name, email, phone, password, role FROM users WHERE email = ?")
-      .get(normalizedEmail);
+    const user = await db.get(
+      "SELECT id, name, email, phone, password, role FROM users WHERE email = ?",
+      [normalizedEmail]
+    );
 
     if (!user) {
       return res.status(400).json({ message: "User not found" });

@@ -4,8 +4,11 @@ const { db } = require("../db/database");
 
 const router = express.Router();
 
-function getSmtpConfig() {
-  const row = db.prepare("SELECT value FROM site_settings WHERE key = 'smtp'").get();
+async function getSmtpConfig() {
+  const keyCol = db.client === "mysql" ? "`key`" : "key";
+  const row = await db.get(
+    `SELECT value FROM site_settings WHERE ${keyCol} = 'smtp'`
+  );
   let saved = {};
   if (row) {
     try {
@@ -25,7 +28,7 @@ function getSmtpConfig() {
 }
 
 /* ================= SUBSCRIBE ================= */
-router.post("/subscribe", (req, res) => {
+router.post("/subscribe", async (req, res) => {
   try {
     const { email } = req.body;
 
@@ -34,15 +37,15 @@ router.post("/subscribe", (req, res) => {
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
-    const exists = db
-      .prepare("SELECT id FROM subscribers WHERE email = ?")
-      .get(normalizedEmail);
+    const exists = await db.get("SELECT id FROM subscribers WHERE email = ?", [
+      normalizedEmail
+    ]);
 
     if (exists) {
       return res.json({ message: "Already subscribed" });
     }
 
-    db.prepare("INSERT INTO subscribers (email) VALUES (?)").run(normalizedEmail);
+    await db.run("INSERT INTO subscribers (email) VALUES (?)", [normalizedEmail]);
 
     res.json({ message: "Subscribed successfully" });
   } catch (err) {
@@ -51,10 +54,12 @@ router.post("/subscribe", (req, res) => {
   }
 });
 
-/* ================= GET SUBSCRIBERS COUNT ================= */
-router.get("/subscribers", (req, res) => {
+/* ================= GET SUBSCRIBERS ================= */
+router.get("/subscribers", async (req, res) => {
   try {
-    const rows = db.prepare("SELECT id, email, created_at FROM subscribers ORDER BY id DESC").all();
+    const rows = await db.all(
+      "SELECT id, email, created_at FROM subscribers ORDER BY id DESC"
+    );
     res.json(rows);
   } catch (err) {
     console.error("Get subscribers error:", err);
@@ -66,12 +71,13 @@ router.get("/subscribers", (req, res) => {
 router.post("/send-offer", async (req, res) => {
   try {
     const { subject, message } = req.body;
-    const subscribers = db.prepare("SELECT email FROM subscribers").all();
-    const smtp = getSmtpConfig();
+    const subscribers = await db.all("SELECT email FROM subscribers");
+    const smtp = await getSmtpConfig();
 
     if (!smtp.user || !smtp.pass) {
       return res.status(400).json({
-        message: "SMTP credentials not configured. Please enter SMTP User & Password in Admin > SMTP."
+        message:
+          "SMTP credentials not configured. Please enter SMTP User & Password in Admin > SMTP."
       });
     }
 

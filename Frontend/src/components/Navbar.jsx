@@ -4,6 +4,7 @@ import { FiSearch, FiShoppingBag, FiUser, FiLogOut, FiPhone } from "react-icons/
 import Logo from "./Logo";
 import { useAuth } from "../context/AuthContext";
 import { useSiteSettings } from "../context/SiteSettingsContext";
+import { API_BASE_URL } from "../config/api";
 
 export default function Navbar() {
   const [search, setSearch] = useState("");
@@ -16,7 +17,7 @@ export default function Navbar() {
   const { announcementText, phone, goldColor } = settings.appearance;
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/products")
+    fetch(`${API_BASE_URL}/api/products`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setProducts(data);

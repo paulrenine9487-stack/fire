@@ -32,16 +32,17 @@ router.get("/test", (req, res) => {
   res.json({ ok: true, message: "Cart route working" });
 });
 
-router.get("/:userId", (req, res) => {
+router.get("/:userId", async (req, res) => {
   try {
     const userId = Number(req.params.userId);
     if (!Number.isInteger(userId) || userId <= 0) {
       return res.json([]);
     }
 
-    const rows = db
-      .prepare(`${SELECT_CART_WITH_PRODUCT} WHERE c.user_id = ? ORDER BY c.id DESC`)
-      .all(userId);
+    const rows = await db.all(
+      `${SELECT_CART_WITH_PRODUCT} WHERE c.user_id = ? ORDER BY c.id DESC`,
+      [userId]
+    );
 
     res.json(rows.map(formatCartItem));
   } catch (err) {
@@ -50,7 +51,7 @@ router.get("/:userId", (req, res) => {
   }
 });
 
-router.post("/add", (req, res) => {
+router.post("/add", async (req, res) => {
   try {
     const userId = Number(req.body.userId);
     const productId = Number(req.body.productId);
@@ -60,32 +61,32 @@ router.post("/add", (req, res) => {
       return res.status(400).json({ message: "Missing or invalid fields" });
     }
 
-    const user = db.prepare("SELECT id FROM users WHERE id = ?").get(userId);
+    const user = await db.get("SELECT id FROM users WHERE id = ?", [userId]);
     if (!user) {
       return res.status(404).json({ message: "User not found. Please log in again." });
     }
 
-    const product = db.prepare("SELECT id FROM products WHERE id = ?").get(productId);
+    const product = await db.get("SELECT id FROM products WHERE id = ?", [productId]);
     if (!product) {
       return res.status(404).json({ message: "Product not found" });
     }
 
-    const existing = db
-      .prepare("SELECT id, qty FROM cart_items WHERE user_id = ? AND product_id = ?")
-      .get(userId, productId);
+    const existing = await db.get(
+      "SELECT id, qty FROM cart_items WHERE user_id = ? AND product_id = ?",
+      [userId, productId]
+    );
 
     if (existing) {
-      db.prepare("UPDATE cart_items SET qty = ? WHERE id = ?").run(
+      await db.run("UPDATE cart_items SET qty = ? WHERE id = ?", [
         existing.qty + qtyToAdd,
         existing.id
-      );
+      ]);
       return res.json({ message: "Cart quantity updated" });
     }
 
-    db.prepare("INSERT INTO cart_items (user_id, product_id, qty) VALUES (?, ?, ?)").run(
-      userId,
-      productId,
-      qtyToAdd
+    await db.run(
+      "INSERT INTO cart_items (user_id, product_id, qty) VALUES (?, ?, ?)",
+      [userId, productId, qtyToAdd]
     );
 
     res.status(201).json({ message: "Added to cart" });
@@ -95,10 +96,10 @@ router.post("/add", (req, res) => {
   }
 });
 
-router.delete("/:cartId", (req, res) => {
+router.delete("/:cartId", async (req, res) => {
   try {
     const cartId = Number(req.params.cartId);
-    const result = db.prepare("DELETE FROM cart_items WHERE id = ?").run(cartId);
+    const result = await db.run("DELETE FROM cart_items WHERE id = ?", [cartId]);
 
     if (result.changes === 0) {
       return res.status(404).json({ message: "Cart item not found" });
@@ -111,7 +112,7 @@ router.delete("/:cartId", (req, res) => {
   }
 });
 
-router.put("/:cartId", (req, res) => {
+router.put("/:cartId", async (req, res) => {
   try {
     const cartId = Number(req.params.cartId);
     const { qty } = req.body;
@@ -121,24 +122,25 @@ router.put("/:cartId", (req, res) => {
     }
 
     if (qty <= 0) {
-      const removed = db.prepare("DELETE FROM cart_items WHERE id = ?").run(cartId);
+      const removed = await db.run("DELETE FROM cart_items WHERE id = ?", [cartId]);
       if (removed.changes === 0) {
         return res.status(404).json({ message: "Cart item not found" });
       }
       return res.json({ message: "Item removed from cart" });
     }
 
-    const result = db
-      .prepare("UPDATE cart_items SET qty = ? WHERE id = ?")
-      .run(qty, cartId);
+    const result = await db.run("UPDATE cart_items SET qty = ? WHERE id = ?", [
+      qty,
+      cartId
+    ]);
 
     if (result.changes === 0) {
       return res.status(404).json({ message: "Cart item not found" });
     }
 
-    const updated = db
-      .prepare(`${SELECT_CART_WITH_PRODUCT} WHERE c.id = ?`)
-      .get(cartId);
+    const updated = await db.get(`${SELECT_CART_WITH_PRODUCT} WHERE c.id = ?`, [
+      cartId
+    ]);
 
     res.json({ message: "Cart updated", item: formatCartItem(updated) });
   } catch (err) {

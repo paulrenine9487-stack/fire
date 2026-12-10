@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FiPlusCircle, FiEdit2, FiTrash2, FiSearch, FiUpload } from "react-icons/fi";
+import { API_BASE_URL } from "../../config/api";
 
 const CATEGORIES = [
   "Wala",
@@ -79,8 +80,8 @@ export default function AdminProductsPanel({
     setSaving(true);
     try {
       const url = editingId
-        ? `http://localhost:5000/api/products/${editingId}`
-        : "http://localhost:5000/api/products";
+        ? `${API_BASE_URL}/api/products/${editingId}`
+        : `${API_BASE_URL}/api/products`;
 
       const res = await fetch(url, {
         method: editingId ? "PUT" : "POST",
@@ -112,7 +113,7 @@ export default function AdminProductsPanel({
   const deleteProduct = async (id) => {
     if (!window.confirm("Delete this product from catalog?")) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/products/${id}`, {
+      const res = await fetch(`${API_BASE_URL}/api/products/${id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` }
       });

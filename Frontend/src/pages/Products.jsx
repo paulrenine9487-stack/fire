@@ -5,6 +5,7 @@ import NewsLetter from "../components/NewsLetter";
 import StoreProductCard from "../components/StoreProductCard";
 import ProductGridSkeleton from "../components/ProductGridSkeleton";
 import { triggerClickRipple } from "../utils/clickRipple";
+import { API_BASE_URL } from "../config/api";
 
 export default function Products() {
   const [products, setProducts] = useState([]);
@@ -21,7 +22,7 @@ export default function Products() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/products");
+        const res = await fetch(`${API_BASE_URL}/api/products`);
         const data = await res.json();
         const list = Array.isArray(data) ? data : data.products || [];
 

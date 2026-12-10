@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import StoreProductCard from "./StoreProductCard";
 import ProductGridSkeleton from "./ProductGridSkeleton";
 import Reveal from "./Reveal";
+import { API_BASE_URL } from "../config/api";
 
 export default function NewArrivalsection() {
   const [products, setProducts] = useState([]);
@@ -11,7 +12,7 @@ export default function NewArrivalsection() {
   useEffect(() => {
     const fetchNewArrivals = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/products/new-arrivals");
+        const res = await fetch(`${API_BASE_URL}/api/products/new-arrivals`);
         const data = await res.json();
         setProducts(Array.isArray(data) ? data.slice(0, 4) : []);
       } catch (err) {

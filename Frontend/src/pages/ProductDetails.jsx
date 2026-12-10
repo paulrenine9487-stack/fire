@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { FiCheck, FiStar, FiShoppingBag } from "react-icons/fi";
 import { useAuth } from "../context/AuthContext";
 import { triggerClickRipple } from "../utils/clickRipple";
+import { API_BASE_URL } from "../config/api";
 
 export default function ProductDetails() {
   const { id } = useParams();
@@ -15,7 +16,7 @@ export default function ProductDetails() {
   useEffect(() => {
     const fetchProduct = async () => {
       try {
-        const res = await fetch(`http://localhost:5000/api/products/${id}`);
+        const res = await fetch(`${API_BASE_URL}/api/products/${id}`);
         if (!res.ok) {
           setProduct(null);
         } else {
@@ -58,7 +59,7 @@ export default function ProductDetails() {
       return;
     }
 
-    const res = await fetch("http://localhost:5000/api/cart/add", {
+    const res = await fetch(`${API_BASE_URL}/api/cart/add`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

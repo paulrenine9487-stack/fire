@@ -3,43 +3,45 @@ const { db } = require("./database");
 const { DEFAULT_SETTINGS } = require("./defaultSettings");
 
 /**
- * Seed default users (customer + admin), catalog products, and reviews when tables are empty.
+ * Seed default users (customer + admin), catalog products, reviews, and site settings.
  */
 async function seedDatabase() {
-  const userCount = db.prepare("SELECT COUNT(*) AS count FROM users").get().count;
+  await db.init();
+
+  const userRow = await db.get("SELECT COUNT(*) AS count FROM users");
+  const userCount = Number(userRow?.count || 0);
 
   if (userCount === 0) {
     const customerHash = await bcrypt.hash("user123", 10);
 
-    const insertUser = db.prepare(
-      "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, ?)"
+    await db.run(
+      "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, ?)",
+      ["Demo Customer", "user@deeksha.com", "9876543210", customerHash, "user"]
     );
-
-    insertUser.run("Demo Customer", "user@deeksha.com", "9876543210", customerHash, "user");
-    insertUser.run("Karthik S", "karthik@deeksha.com", "9123456780", customerHash, "user");
+    await db.run(
+      "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, ?)",
+      ["Karthik S", "karthik@deeksha.com", "9123456780", customerHash, "user"]
+    );
     console.log("Seeded default SQL customer credentials");
   }
 
   // Ensure the primary admin credential exists
-  const existingAdmin = db
-    .prepare("SELECT id FROM users WHERE email = ?")
-    .get("admin@deekasha.com");
+  const existingAdmin = await db.get("SELECT id FROM users WHERE email = ?", [
+    "admin@deekasha.com"
+  ]);
   if (!existingAdmin) {
     const adminHash = await bcrypt.hash("admin123", 10);
-    db.prepare(
-      "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, ?)"
-    ).run("Store Admin", "admin@deekasha.com", "8807406815", adminHash, "admin");
+    await db.run(
+      "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, ?)",
+      ["Store Admin", "admin@deekasha.com", "8807406815", adminHash, "admin"]
+    );
     console.log("Seeded admin@deekasha.com credential");
   }
 
-  const productCount = db.prepare("SELECT COUNT(*) AS count FROM products").get().count;
+  const prodRow = await db.get("SELECT COUNT(*) AS count FROM products");
+  const productCount = Number(prodRow?.count || 0);
 
   if (productCount === 0) {
-    const insertProduct = db.prepare(`
-      INSERT INTO products (name, price, category, size, description, image, is_new_arrival, sold_count)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
     const initialProducts = [
       {
         name: "5000 Wala Garland",
@@ -194,26 +196,27 @@ async function seedDatabase() {
     ];
 
     for (const p of initialProducts) {
-      insertProduct.run(
-        p.name,
-        p.price,
-        p.category,
-        p.size,
-        p.description,
-        p.image,
-        p.isNewArrival,
-        p.soldCount
+      await db.run(
+        `INSERT INTO products (name, price, category, size, description, image, is_new_arrival, sold_count)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          p.name,
+          p.price,
+          p.category,
+          p.size,
+          p.description,
+          p.image,
+          p.isNewArrival,
+          p.soldCount
+        ]
       );
     }
     console.log(`Seeded ${initialProducts.length} SQL products`);
   }
 
-  const reviewCount = db.prepare("SELECT COUNT(*) AS count FROM reviews").get().count;
+  const revRow = await db.get("SELECT COUNT(*) AS count FROM reviews");
+  const reviewCount = Number(revRow?.count || 0);
   if (reviewCount === 0) {
-    const insertReview = db.prepare(
-      "INSERT INTO reviews (user_id, name, rating, comment) VALUES (?, ?, ?, ?)"
-    );
-
     const sampleReviews = [
       {
         name: "Arun Kumar",
@@ -238,16 +241,26 @@ async function seedDatabase() {
     ];
 
     for (const r of sampleReviews) {
-      insertReview.run(null, r.name, r.rating, r.comment);
+      await db.run(
+        "INSERT INTO reviews (user_id, name, rating, comment) VALUES (?, ?, ?, ?)",
+        [null, r.name, r.rating, r.comment]
+      );
     }
     console.log("Seeded initial SQL customer reviews");
   }
 
-  const insertSetting = db.prepare(
-    "INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)"
-  );
+  const keyCol = db.client === "mysql" ? "`key`" : "key";
   for (const [key, val] of Object.entries(DEFAULT_SETTINGS)) {
-    insertSetting.run(key, JSON.stringify(val));
+    const existing = await db.get(
+      `SELECT ${keyCol} AS setting_key FROM site_settings WHERE ${keyCol} = ?`,
+      [key]
+    );
+    if (!existing) {
+      await db.run(
+        `INSERT INTO site_settings (${keyCol}, value) VALUES (?, ?)`,
+        [key, JSON.stringify(val)]
+      );
+    }
   }
 }
 

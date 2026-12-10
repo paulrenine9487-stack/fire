@@ -3,6 +3,7 @@ import { FiMail, FiArrowRight } from "react-icons/fi";
 import Reveal from "./Reveal";
 import { triggerClickRipple } from "../utils/clickRipple";
 import { useSiteSettings } from "../context/SiteSettingsContext";
+import { API_BASE_URL } from "../config/api";
 
 export default function NewsLetter() {
   const [email, setEmail] = useState("");
@@ -13,7 +14,7 @@ export default function NewsLetter() {
     e.preventDefault();
     if (!email.trim()) return;
     try {
-      const res = await fetch("http://localhost:5000/api/newsletter/subscribe", {
+      const res = await fetch(`${API_BASE_URL}/api/newsletter/subscribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email })

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import StoreProductCard from "./StoreProductCard";
 import ProductGridSkeleton from "./ProductGridSkeleton";
 import Reveal from "./Reveal";
+import { API_BASE_URL } from "../config/api";
 
 export default function TopSelling() {
   const [products, setProducts] = useState([]);
@@ -11,7 +12,7 @@ export default function TopSelling() {
   useEffect(() => {
     const fetchTopSelling = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/products/top-selling");
+        const res = await fetch(`${API_BASE_URL}/api/products/top-selling`);
         const data = await res.json();
         setProducts(Array.isArray(data) ? data : []);
       } catch (err) {

@@ -5,8 +5,11 @@ const { DEFAULT_SETTINGS } = require("../db/defaultSettings");
 
 const router = express.Router();
 
-function getPaymentConfig() {
-  const row = db.prepare("SELECT value FROM site_settings WHERE key = 'payment'").get();
+async function getPaymentConfig() {
+  const keyCol = db.client === "mysql" ? "`key`" : "key";
+  const row = await db.get(
+    `SELECT value FROM site_settings WHERE ${keyCol} = 'payment'`
+  );
   let saved = {};
   if (row) {
     try {
@@ -21,10 +24,12 @@ function getPaymentConfig() {
 /* ================= CREATE RAZORPAY ORDER ================= */
 router.post("/razorpay/create-order", async (req, res) => {
   try {
-    const payment = getPaymentConfig();
+    const payment = await getPaymentConfig();
 
     if (!payment.enableRazorpay) {
-      return res.status(400).json({ message: "Razorpay is currently disabled in Admin Payment settings." });
+      return res
+        .status(400)
+        .json({ message: "Razorpay is currently disabled in Admin Payment settings." });
     }
 
     const amountInRupees = Number(req.body.amount);
@@ -37,7 +42,6 @@ router.post("/razorpay/create-order", async (req, res) => {
     const keyId = (payment.razorpayKeyId || "").trim();
     const keySecret = (payment.razorpayKeySecret || "").trim();
 
-    // If real Razorpay credentials are configured, create an order via Razorpay REST API
     if (keyId && keySecret && keyId.startsWith("rzp_")) {
       const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
       const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
@@ -71,7 +75,6 @@ router.post("/razorpay/create-order", async (req, res) => {
       });
     }
 
-    // Fallback test/sandbox checkout when Razorpay is enabled in test mode without live secret
     if ((payment.razorpayMode || "test") === "test") {
       return res.json({
         mode: "test_simulator",
@@ -94,9 +97,9 @@ router.post("/razorpay/create-order", async (req, res) => {
 });
 
 /* ================= VERIFY RAZORPAY SIGNATURE ================= */
-router.post("/razorpay/verify", (req, res) => {
+router.post("/razorpay/verify", async (req, res) => {
   try {
-    const payment = getPaymentConfig();
+    const payment = await getPaymentConfig();
     const {
       razorpay_order_id,
       razorpay_payment_id,

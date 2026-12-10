@@ -22,11 +22,11 @@ function formatProduct(row) {
 }
 
 // GET TOP SELLING PRODUCTS (LIMITED TO 5)
-router.get("/top-selling", (req, res) => {
+router.get("/top-selling", async (req, res) => {
   try {
-    const rows = db
-      .prepare("SELECT * FROM products ORDER BY sold_count DESC, id ASC LIMIT 5")
-      .all();
+    const rows = await db.all(
+      "SELECT * FROM products ORDER BY sold_count DESC, id ASC LIMIT 5"
+    );
     res.json(rows.map(formatProduct));
   } catch (err) {
     console.error("TOP SELLING ERROR:", err);
@@ -35,11 +35,11 @@ router.get("/top-selling", (req, res) => {
 });
 
 // GET NEW ARRIVALS
-router.get("/new-arrivals", (req, res) => {
+router.get("/new-arrivals", async (req, res) => {
   try {
-    const rows = db
-      .prepare("SELECT * FROM products WHERE is_new_arrival = 1 ORDER BY id DESC")
-      .all();
+    const rows = await db.all(
+      "SELECT * FROM products WHERE is_new_arrival = 1 ORDER BY id DESC"
+    );
     res.json(rows.map(formatProduct));
   } catch (err) {
     console.error("NEW ARRIVALS ERROR:", err);
@@ -48,9 +48,9 @@ router.get("/new-arrivals", (req, res) => {
 });
 
 // GET ALL PRODUCTS
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   try {
-    const rows = db.prepare("SELECT * FROM products ORDER BY id DESC").all();
+    const rows = await db.all("SELECT * FROM products ORDER BY id DESC");
     res.json(rows.map(formatProduct));
   } catch (err) {
     console.error("GET ALL PRODUCTS ERROR:", err);
@@ -59,14 +59,14 @@ router.get("/", (req, res) => {
 });
 
 // GET SINGLE PRODUCT
-router.get("/:id", (req, res) => {
+router.get("/:id", async (req, res) => {
   try {
     const productId = Number(req.params.id);
     if (!Number.isInteger(productId) || productId <= 0) {
       return res.status(404).json({ message: "Product not found" });
     }
 
-    const row = db.prepare("SELECT * FROM products WHERE id = ?").get(productId);
+    const row = await db.get("SELECT * FROM products WHERE id = ?", [productId]);
     if (!row) {
       return res.status(404).json({ message: "Product not found" });
     }
@@ -78,7 +78,7 @@ router.get("/:id", (req, res) => {
 });
 
 // ADD PRODUCT (ADMIN)
-router.post("/", authMiddleware, adminMiddleware, (req, res) => {
+router.post("/", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const { name, price, category, size, description, image, isNewArrival } = req.body;
 
@@ -86,12 +86,10 @@ router.post("/", authMiddleware, adminMiddleware, (req, res) => {
       return res.status(400).json({ message: "Name and price required" });
     }
 
-    const result = db
-      .prepare(`
-        INSERT INTO products (name, price, category, size, description, image, is_new_arrival)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
+    const result = await db.run(
+      `INSERT INTO products (name, price, category, size, description, image, is_new_arrival)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
         name.trim(),
         Number(price),
         (category || "General").trim(),
@@ -99,11 +97,10 @@ router.post("/", authMiddleware, adminMiddleware, (req, res) => {
         description || "",
         image || "",
         isNewArrival ? 1 : 0
-      );
+      ]
+    );
 
-    const created = db
-      .prepare("SELECT * FROM products WHERE id = ?")
-      .get(Number(result.lastInsertRowid));
+    const created = await db.get("SELECT * FROM products WHERE id = ?", [result.insertId]);
 
     res.status(201).json({
       message: "Product added successfully",
@@ -116,10 +113,10 @@ router.post("/", authMiddleware, adminMiddleware, (req, res) => {
 });
 
 // UPDATE PRODUCT (ADMIN)
-router.put("/:id", authMiddleware, adminMiddleware, (req, res) => {
+router.put("/:id", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const productId = Number(req.params.id);
-    const existing = db.prepare("SELECT * FROM products WHERE id = ?").get(productId);
+    const existing = await db.get("SELECT * FROM products WHERE id = ?", [productId]);
 
     if (!existing) {
       return res.status(404).json({ message: "Product not found" });
@@ -127,22 +124,23 @@ router.put("/:id", authMiddleware, adminMiddleware, (req, res) => {
 
     const { name, price, category, size, description, image, isNewArrival } = req.body;
 
-    db.prepare(`
-      UPDATE products
-      SET name = ?, price = ?, category = ?, size = ?, description = ?, image = ?, is_new_arrival = ?
-      WHERE id = ?
-    `).run(
-      name !== undefined ? String(name).trim() : existing.name,
-      price !== undefined ? Number(price) : existing.price,
-      category !== undefined ? String(category).trim() : existing.category,
-      size !== undefined ? String(size).toLowerCase() : existing.size,
-      description !== undefined ? description : existing.description,
-      image !== undefined ? image : existing.image,
-      isNewArrival !== undefined ? (isNewArrival ? 1 : 0) : existing.is_new_arrival,
-      productId
+    await db.run(
+      `UPDATE products
+       SET name = ?, price = ?, category = ?, size = ?, description = ?, image = ?, is_new_arrival = ?
+       WHERE id = ?`,
+      [
+        name !== undefined ? String(name).trim() : existing.name,
+        price !== undefined ? Number(price) : existing.price,
+        category !== undefined ? String(category).trim() : existing.category,
+        size !== undefined ? String(size).toLowerCase() : existing.size,
+        description !== undefined ? description : existing.description,
+        image !== undefined ? image : existing.image,
+        isNewArrival !== undefined ? (isNewArrival ? 1 : 0) : existing.is_new_arrival,
+        productId
+      ]
     );
 
-    const updated = db.prepare("SELECT * FROM products WHERE id = ?").get(productId);
+    const updated = await db.get("SELECT * FROM products WHERE id = ?", [productId]);
     res.json({
       message: "Product updated successfully",
       product: formatProduct(updated)
@@ -154,10 +152,10 @@ router.put("/:id", authMiddleware, adminMiddleware, (req, res) => {
 });
 
 // DELETE PRODUCT (ADMIN)
-router.delete("/:id", authMiddleware, adminMiddleware, (req, res) => {
+router.delete("/:id", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const productId = Number(req.params.id);
-    const result = db.prepare("DELETE FROM products WHERE id = ?").run(productId);
+    const result = await db.run("DELETE FROM products WHERE id = ?", [productId]);
 
     if (result.changes === 0) {
       return res.status(404).json({ message: "Product not found" });

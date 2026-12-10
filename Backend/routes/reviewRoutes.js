@@ -4,7 +4,7 @@ const { db } = require("../db/database");
 const router = express.Router();
 
 /* ================= ADD REVIEW ================= */
-router.post("/", (req, res) => {
+router.post("/", async (req, res) => {
   try {
     const { userId, name, rating, comment } = req.body;
     const numericUserId = Number(userId);
@@ -14,13 +14,14 @@ router.post("/", (req, res) => {
       return res.status(400).json({ message: "Comment is required" });
     }
 
-    db.prepare(
-      "INSERT INTO reviews (user_id, name, rating, comment) VALUES (?, ?, ?, ?)"
-    ).run(
-      validUserId,
-      (name || "Customer").trim(),
-      Math.min(5, Math.max(1, Number(rating) || 5)),
-      String(comment).trim()
+    await db.run(
+      "INSERT INTO reviews (user_id, name, rating, comment) VALUES (?, ?, ?, ?)",
+      [
+        validUserId,
+        (name || "Customer").trim(),
+        Math.min(5, Math.max(1, Number(rating) || 5)),
+        String(comment).trim()
+      ]
     );
 
     res.status(201).json({ message: "Review added" });
@@ -31,11 +32,9 @@ router.post("/", (req, res) => {
 });
 
 /* ================= GET REVIEWS ================= */
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   try {
-    const rows = db
-      .prepare("SELECT * FROM reviews ORDER BY id DESC LIMIT 10")
-      .all();
+    const rows = await db.all("SELECT * FROM reviews ORDER BY id DESC LIMIT 10");
 
     res.json(
       rows.map((r) => ({

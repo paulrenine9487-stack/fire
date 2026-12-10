@@ -12,6 +12,7 @@ import {
 } from "react-icons/fi";
 import { DEFAULT_PUBLIC_SETTINGS } from "../../context/SiteSettingsContext";
 import { analyzeSeo } from "../../utils/seoAnalyzer";
+import { API_BASE_URL } from "../../config/api";
 
 const THEME_PRESETS = [
   {
@@ -430,7 +431,7 @@ export function AdminSmtpPanel({ initialSmtp, onSave, saving }) {
     }
     setSending(true);
     try {
-      const res = await fetch("http://localhost:5000/api/newsletter/send-offer", {
+      const res = await fetch(`${API_BASE_URL}/api/newsletter/send-offer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(offer)

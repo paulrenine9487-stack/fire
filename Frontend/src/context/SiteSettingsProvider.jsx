@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_PUBLIC_SETTINGS, SiteSettingsContext } from "./SiteSettingsContext";
+import { API_BASE_URL } from "../config/api";
 
 const SHADOW_PRESETS = {
   subtle: "0 1px 4px rgba(15, 23, 42, 0.04)",
@@ -70,7 +71,7 @@ export function SiteSettingsProvider({ children }) {
 
   const reloadSettings = useCallback(async () => {
     try {
-      const res = await fetch("http://localhost:5000/api/settings/public", {
+      const res = await fetch(`${API_BASE_URL}/api/settings/public`, {
         cache: "no-store"
       });
       if (!res.ok) return;

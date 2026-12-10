@@ -4,6 +4,7 @@ import { FiShoppingBag, FiTrash2, FiCreditCard, FiShield } from "react-icons/fi"
 import { useAuth } from "../context/AuthContext";
 import { useSiteSettings } from "../context/SiteSettingsContext";
 import { triggerClickRipple } from "../utils/clickRipple";
+import { API_BASE_URL } from "../config/api";
 
 function loadRazorpaySdk() {
   return new Promise((resolve) => {
@@ -35,7 +36,7 @@ export default function Cart() {
         return;
       }
 
-      const res = await fetch(`http://localhost:5000/api/cart/${user.id}`);
+      const res = await fetch(`${API_BASE_URL}/api/cart/${user.id}`);
       const data = await res.json();
       setCart(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -52,7 +53,7 @@ export default function Cart() {
 
   const removeItem = async (cartId) => {
     try {
-      await fetch(`http://localhost:5000/api/cart/${cartId}`, {
+      await fetch(`${API_BASE_URL}/api/cart/${cartId}`, {
         method: "DELETE"
       });
       setCart((prev) => prev.filter((item) => item._id !== cartId));
@@ -65,7 +66,7 @@ export default function Cart() {
 
   const updateQty = async (cartId, newQty) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/cart/${cartId}`, {
+      const res = await fetch(`${API_BASE_URL}/api/cart/${cartId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ qty: newQty })
@@ -101,7 +102,7 @@ export default function Cart() {
   const totalItems = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
 
   const finalizeOrder = async (paymentMethod, extra = {}) => {
-    const res = await fetch("http://localhost:5000/api/orders", {
+    const res = await fetch(`${API_BASE_URL}/api/orders`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -149,7 +150,7 @@ export default function Cart() {
     if (cart.length === 0) return;
     setPaying(true);
     try {
-      const res = await fetch("http://localhost:5000/api/payment/razorpay/create-order", {
+      const res = await fetch(`${API_BASE_URL}/api/payment/razorpay/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount: total })
@@ -191,7 +192,7 @@ export default function Cart() {
           color: orderData.themeColor || "#be123c"
         },
         handler: async (response) => {
-          const verifyRes = await fetch("http://localhost:5000/api/payment/razorpay/verify", {
+          const verifyRes = await fetch(`${API_BASE_URL}/api/payment/razorpay/verify`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -225,7 +226,7 @@ export default function Cart() {
     if (!rzpTestModal) return;
     setPaying(true);
     try {
-      const verifyRes = await fetch("http://localhost:5000/api/payment/razorpay/verify", {
+      const verifyRes = await fetch(`${API_BASE_URL}/api/payment/razorpay/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
