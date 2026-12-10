@@ -1,13 +1,18 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
-  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectParam = searchParams.get("redirect");
+  const { loginSuccess } = useAuth();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = async () => {
+  const handleLogin = async (e) => {
+    if (e) e.preventDefault();
     if (!email || !password) {
       alert("Please enter email and password");
       return;
@@ -30,22 +35,7 @@ export default function Login() {
         return;
       }
 
-      // ✅ DEBUG (you can remove later)
-      console.log("LOGIN RESPONSE:", data);
-
-      // ✅ SAVE USER
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-
-      // ✅ SAFE ROLE CHECK
-      const role = data?.user?.role?.toLowerCase();
-
-      if (role === "admin") {
-        navigate("/admin");
-      } else {
-        navigate("/home"); // or "/"
-      }
-
+      await loginSuccess(data, { redirectTo: redirectParam || null });
     } catch (err) {
       setLoading(false);
       console.error(err);
@@ -56,36 +46,42 @@ export default function Login() {
   return (
     <div style={container}>
       <div style={card}>
-        <h2 style={{ marginBottom: 20 }}>Login</h2>
+        <h2 style={{ marginBottom: 8 }}>Login</h2>
+        {redirectParam && (
+          <p style={notice}>
+            Please login or sign up to continue to your selection.
+          </p>
+        )}
 
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          style={input}
-        />
+        <form onSubmit={handleLogin}>
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            style={input}
+          />
 
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          style={input}
-        />
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            style={input}
+          />
 
-        <button
-          onClick={handleLogin}
-          style={btn}
-          disabled={loading}
-        >
-          {loading ? "Logging in..." : "Login"}
-        </button>
+          <button type="submit" style={btn} disabled={loading}>
+            {loading ? "Logging in..." : "Login"}
+          </button>
+        </form>
 
         <p style={{ marginTop: 15, fontSize: 14 }}>
           Don’t have an account?{" "}
-          <Link to="/register" style={{ color: "blue", textDecoration: "none" }}>
-            Register
+          <Link
+            to={redirectParam ? `/register?redirect=${encodeURIComponent(redirectParam)}` : "/register"}
+            style={{ color: "#1976d2", textDecoration: "none", fontWeight: 600 }}
+          >
+            Sign Up
           </Link>
         </p>
       </div>
@@ -93,39 +89,47 @@ export default function Login() {
   );
 }
 
-/* ================= STYLES ================= */
-
 const container = {
-  minHeight: "80vh",
+  minHeight: "70vh",
   display: "flex",
   justifyContent: "center",
-  alignItems: "center"
+  alignItems: "center",
+  padding: 20
 };
 
 const card = {
-  width: 320,
+  width: 360,
   padding: 30,
   border: "1px solid #ddd",
-  borderRadius: 10,
+  borderRadius: 12,
   textAlign: "center",
-  background: "#fff"
+  background: "#fff",
+  boxShadow: "0 8px 24px rgba(0,0,0,0.06)"
+};
+
+const notice = {
+  fontSize: 13,
+  color: "#555",
+  marginBottom: 16
 };
 
 const input = {
   width: "100%",
   padding: 10,
   marginBottom: 15,
-  borderRadius: 5,
+  borderRadius: 6,
   border: "1px solid #ccc",
-  outline: "none"
+  outline: "none",
+  boxSizing: "border-box"
 };
 
 const btn = {
   width: "100%",
-  padding: 10,
+  padding: 11,
   background: "#000",
   color: "#fff",
   border: "none",
-  borderRadius: 5,
-  cursor: "pointer"
+  borderRadius: 6,
+  cursor: "pointer",
+  fontWeight: 600
 };

@@ -1,19 +1,21 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function AddReview() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
+  const navigate = useNavigate();
+  const { user } = useAuth();
 
 const submitReview = async () => {
   try {
-    const user = JSON.parse(localStorage.getItem("user"));
-
     const res = await fetch("http://localhost:5000/api/reviews", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userId: user?.id,
-        name: user?.email || "Customer",
+        name: user?.name || user?.email || "Customer",
         rating,
         comment
       })
@@ -30,7 +32,7 @@ const submitReview = async () => {
     const data = await res.json();
 
     alert("Thanks for your review!");
-    window.location.href = "/";
+    navigate("/");
   } catch (err) {
     console.error("Review failed:", err);
     alert("Review failed");

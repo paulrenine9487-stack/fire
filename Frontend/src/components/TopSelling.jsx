@@ -1,26 +1,24 @@
-import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import StoreProductCard from "./StoreProductCard";
+import ProductGridSkeleton from "./ProductGridSkeleton";
+import Reveal from "./Reveal";
 
 export default function TopSelling() {
   const [products, setProducts] = useState([]);
-  const [hovered, setHovered] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  /* ================= FETCH TOP SELLING ================= */
   useEffect(() => {
     const fetchTopSelling = async () => {
       try {
-        const res = await fetch(
-          "http://localhost:5000/api/products/top-selling"
-        );
-
+        const res = await fetch("http://localhost:5000/api/products/top-selling");
         const data = await res.json();
-
-        console.log("TOP SELLING:", data);
-
         setProducts(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("Top selling error:", err);
         setProducts([]);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -29,65 +27,70 @@ export default function TopSelling() {
 
   return (
     <section style={section}>
-      <h2 style={{ textAlign: "center" }}>TOP SELLINGS</h2>
-
-      <div style={grid}>
-        {products.map(product => (
-          <Link
-            key={product._id}
-            to={`/product/${product._id}`}
-            style={{ textDecoration: "none", color: "inherit" }}
-          >
-            <div
-              style={{
-                ...card,
-                ...(hovered === product._id ? cardHover : {})
-              }}
-              onMouseEnter={() => setHovered(product._id)}
-              onMouseLeave={() => setHovered(null)}
-            >
-              <img src={product.image} alt={product.name} style={img} />
-
-              <h4>{product.name}</h4>
-
-              <p>₹{product.price}</p>
-            </div>
+      <Reveal>
+        <div style={headerRow}>
+          <div>
+            <p style={eyebrow}>CUSTOMER FAVORITES</p>
+            <h2 style={heading}>Top Selling Crackers</h2>
+          </div>
+          <Link to="/products" className="ecom-btn-outline" style={viewAllLink}>
+            Browse Catalog →
           </Link>
-        ))}
-      </div>
+        </div>
+      </Reveal>
+
+      {loading ? (
+        <ProductGridSkeleton count={5} />
+      ) : (
+        <div style={grid}>
+          {products.map((product, idx) => (
+            <StoreProductCard
+              key={product.id || product._id}
+              product={product}
+              badgeText="BESTSELLER"
+              badgeTone="gold"
+              index={idx}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-/* ================= STYLES ================= */
+const section = { padding: "28px 0" };
 
-const section = { padding: 40 };
+const headerRow = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-end",
+  flexWrap: "wrap",
+  gap: 12,
+  marginBottom: 18
+};
+
+const eyebrow = {
+  margin: 0,
+  fontSize: 12,
+  fontWeight: 700,
+  letterSpacing: "1px",
+  color: "var(--gold)"
+};
+
+const heading = {
+  margin: "4px 0 0",
+  fontSize: 26,
+  fontWeight: 800,
+  color: "#111827"
+};
+
+const viewAllLink = {
+  textDecoration: "none",
+  fontSize: 13.5
+};
 
 const grid = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-  gap: 25
-};
-
-const card = {
-  background: "#fff",
-  borderRadius: 14,
-  padding: 20,
-  textAlign: "center",
-  cursor: "pointer",
-  height: 260,
-  boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
-  transition: "all 0.3s ease"
-};
-
-const cardHover = {
-  transform: "translateY(-6px) scale(1.03)",
-  boxShadow: "0 12px 28px rgba(0,0,0,0.15)"
-};
-
-const img = {
-  width: "100%",
-  height: 140,
-  objectFit: "contain",
-  marginBottom: 10
+  gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+  gap: 20
 };

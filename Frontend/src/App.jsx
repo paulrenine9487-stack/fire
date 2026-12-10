@@ -1,5 +1,10 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Layout from "./components/Layout";
+import AuthModal from "./components/AuthModal";
+import ScrollManager from "./components/ScrollManager";
+import { AuthProvider } from "./context/AuthProvider";
+import { SiteSettingsProvider } from "./context/SiteSettingsProvider";
+import { useAuth } from "./context/AuthContext";
 import Home from "./pages/Home";
 import Products from "./pages/Products";
 import ProductDetails from "./pages/ProductDetails";
@@ -8,27 +13,74 @@ import Cart from "./pages/Cart";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminOrders from "./pages/AdminOrders";
 import AdminRoute from "./routes/AdminRoute";
 import AddReview from "./pages/AddReview";
 
+function ProtectedRoute({ children }) {
+  const { user } = useAuth();
+  const location = useLocation();
+
+  if (!user) {
+    const redirectTarget = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?redirect=${redirectTarget}`} replace />;
+  }
+
+  return children;
+}
+
+function AppRoutes() {
+  return (
+    <>
+      <ScrollManager />
+      <AuthModal />
+      <Routes>
+        <Route path="/" element={<Layout fullBleed><Home /></Layout>} />
+        <Route path="/home" element={<Layout fullBleed><Home /></Layout>} />
+        <Route path="/products" element={<Layout><Products /></Layout>} />
+        <Route path="/new-arrivals" element={<Layout><NewArrivals /></Layout>} />
+
+        <Route
+          path="/product/:id"
+          element={
+            <ProtectedRoute>
+              <Layout><ProductDetails /></Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/cart"
+          element={
+            <ProtectedRoute>
+              <Layout><Cart /></Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/add-review"
+          element={
+            <ProtectedRoute>
+              <Layout><AddReview /></Layout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route path="/login" element={<Layout><Login /></Layout>} />
+        <Route path="/register" element={<Layout><Register /></Layout>} />
+        <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+        <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  );
+}
 
 export default function App() {
-  const userStr = localStorage.getItem("user");
-  const user = userStr ? JSON.parse(userStr) : null;
-
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/login" />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/home" element={user ? (<Layout><Home /></Layout> ) : ( <Navigate to="/login" /> ) } />
-      <Route path="/products" element={user ? ( <Layout><Products /> </Layout> ) : ( <Navigate to="/login" /> )}/>
-      <Route path="/product/:id" element={ user ? ( <Layout> <ProductDetails /> </Layout>  ) : (<Navigate to="/login" /> )} />
-      <Route path="/new-arrivals" element={ user ? (<Layout><NewArrivals /></Layout> ) : ( <Navigate to="/login" />)}/>
-      <Route path="/cart" element={ user ? ( <Layout> <Cart /> </Layout> ) : ( <Navigate to="/login" />)} />
-      <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute> } />
-      <Route path="*" element={<Navigate to="/login" />} />
-      <Route path="/add-review" element={<AddReview />} />
-    </Routes>
+    <SiteSettingsProvider>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </SiteSettingsProvider>
   );
 }

@@ -1,22 +1,18 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import Reviews from "../components/Reviews";
 import NewsLetter from "../components/NewsLetter";
+import StoreProductCard from "../components/StoreProductCard";
+import ProductGridSkeleton from "../components/ProductGridSkeleton";
 
 export default function NewArrivals() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  /* ================= FETCH NEW ARRIVALS ================= */
   useEffect(() => {
     const fetchNewArrivals = async () => {
       try {
-        const res = await fetch(
-          "http://localhost:5000/api/products/new-arrivals"
-        );
-
+        const res = await fetch("http://localhost:5000/api/products/new-arrivals");
         const data = await res.json();
-
         setProducts(Array.isArray(data) ? data : []);
       } catch (err) {
         console.error("New arrivals fetch error:", err);
@@ -35,93 +31,62 @@ export default function NewArrivals() {
 
   return (
     <div style={page}>
-      <h1 style={{ marginBottom: 30 }}>New Arrivals</h1>
+      <div style={banner}>
+        <p style={eyebrow}>2026 FESTIVE DROPS</p>
+        <h1 style={{ margin: "4px 0 8px", fontSize: 30, fontWeight: 800 }}>New Arrivals</h1>
+        <p style={{ margin: 0, color: "#6b7280", fontSize: 15 }}>
+          Latest celebration packs, fountains, and multi-shot fireworks straight from Sivakasi.
+        </p>
+      </div>
 
-      {products.length === 0 && (
+      {loading ? (
+        <ProductGridSkeleton count={6} />
+      ) : products.length === 0 ? (
         <p>No new arrival products available</p>
+      ) : (
+        <div style={grid}>
+          {products.map((product, idx) => (
+            <StoreProductCard
+              key={product.id || product._id}
+              product={product}
+              badgeText="NEW"
+              badgeTone="red"
+              index={idx}
+            />
+          ))}
+        </div>
       )}
 
-      <div style={grid}>
-        {products.map(product => (
-          <Link
-            key={product._id}
-            to={`/product/${product._id}`}
-            style={{ textDecoration: "none", color: "inherit" }}
-          >
-            <div style={card}>
-              {product.image && (
-                <img
-                  src={product.image}
-                  alt={product.name}
-                  style={img}
-                />
-              )}
-
-              <h4>{product.name}</h4>
-              <p style={price}>₹{product.price}</p>
-
-              <span style={badge}>NEW</span>
-            </div>
-          </Link>
-        ))}
-      </div>
-      <div style={fullWidth}>
-              <Reviews />
-              <NewsLetter />
-            </div>
+      <Reviews />
+      <NewsLetter />
     </div>
-    
   );
 }
 
-/* ================= STYLES ================= */
-
 const page = {
-  padding: 40,
+  padding: "28px 0",
   minHeight: "80vh"
+};
+
+const banner = {
+  background: "#fff",
+  border: "1px solid #e5e7eb",
+  borderRadius: 16,
+  padding: "24px 28px",
+  marginBottom: 24
+};
+
+const eyebrow = {
+  margin: 0,
+  fontSize: 12,
+  fontWeight: 700,
+  letterSpacing: "1px",
+  color: "#e11d48"
 };
 
 const grid = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-  gap: 25
-};
-
-const card = {
-  background: "#fff",
-  borderRadius: 14,
-  padding: 20,
-  textAlign: "center",
-  position: "relative",
-  boxShadow: "0 4px 12px rgba(0,0,0,0.08)"
-};
-
-const img = {
-  width: "100%",
-  height: 160,
-  objectFit: "contain",
-  marginBottom: 10
-};
-
-const price = {
-  fontWeight: "bold"
-};
-
-const badge = {
-  position: "absolute",
-  top: 10,
-  right: 10,
-  background: "#e53935",
-  color: "#fff",
-  padding: "4px 8px",
-  borderRadius: 6,
-  fontSize: 12,
-  fontWeight: 600
-};
-
-const fullWidth = {
-  width: "100%",
-  marginTop: 60,
-  padding: "0 -10px",
-  boxSizing: "border-box"
+  gridTemplateColumns: "repeat(auto-fill, minmax(235px, 1fr))",
+  gap: 20,
+  marginBottom: 32
 };

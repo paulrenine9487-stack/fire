@@ -1,48 +1,57 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const User = require("../models/User");
+const { db } = require("../db/database");
 
 const router = express.Router();
+const JWT_SECRET = process.env.JWT_SECRET || "deeksha_crackers_sql_secret_2026";
 
 /* ================= REGISTER ================= */
 router.post("/register", async (req, res) => {
   try {
-    console.log("REGISTER BODY:", req.body);
-
     const { name, email, password, confirmPassword, phone } = req.body;
 
-    // ✅ basic validation
     if (!name || !email || !password) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
-    if (password !== confirmPassword) {
+    if (confirmPassword !== undefined && password !== confirmPassword) {
       return res.status(400).json({ message: "Passwords do not match" });
     }
 
-    // ✅ check existing user
-    const existingUser = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingUser = db
+      .prepare("SELECT id FROM users WHERE email = ?")
+      .get(normalizedEmail);
+
     if (existingUser) {
       return res.status(400).json({ message: "User already exists" });
     }
 
-    // ✅ hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // ✅ create user
-    const user = new User({
-      name,
-      email,
-      phone,
-      password: hashedPassword,
-      role: "user",
+    const result = db
+      .prepare(
+        "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, 'user')"
+      )
+      .run(name.trim(), normalizedEmail, (phone || "").trim(), hashedPassword);
+
+    const userId = Number(result.lastInsertRowid);
+    const token = jwt.sign({ id: userId, role: "user" }, JWT_SECRET, {
+      expiresIn: "1d"
     });
 
-    await user.save();
-
-    res.status(201).json({ message: "Registration successful" });
-
+    res.status(201).json({
+      message: "Registration successful",
+      token,
+      user: {
+        id: userId,
+        name: name.trim(),
+        email: normalizedEmail,
+        phone: (phone || "").trim(),
+        role: "user"
+      }
+    });
   } catch (err) {
     console.error("REGISTER ERROR:", err);
     res.status(500).json({ message: "Registration failed" });
@@ -54,47 +63,40 @@ router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    console.log("LOGIN ATTEMPT:", email);
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = db
+      .prepare("SELECT id, name, email, phone, password, role FROM users WHERE email = ?")
+      .get(normalizedEmail);
 
     if (!user) {
       return res.status(400).json({ message: "User not found" });
     }
 
-    if (!user.password) {
-      return res.status(500).json({ message: "User password missing in DB" });
-    }
-
     const isMatch = await bcrypt.compare(password, user.password);
-
     if (!isMatch) {
       return res.status(400).json({ message: "Invalid password" });
     }
 
-    // ✅ define secret properly
-    const secret = process.env.JWT_SECRET;
-
-    if (!secret) {
-      console.error("JWT_SECRET missing in .env");
-      return res.status(500).json({ message: "Server configuration error" });
-    }
-
     const token = jwt.sign(
-      { id: user._id, role: user.role },
-      secret,
+      { id: user.id, role: user.role },
+      JWT_SECRET,
       { expiresIn: "1d" }
     );
 
     res.json({
       token,
       user: {
-        id: user._id,
+        id: user.id,
+        name: user.name,
         role: user.role,
         email: user.email,
-      },
+        phone: user.phone
+      }
     });
-
   } catch (err) {
     console.error("LOGIN ERROR:", err);
     res.status(500).json({ message: "Server error" });

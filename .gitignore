@@ -5,6 +5,11 @@ node_modules/
 .env
 .env.*
 
+# SQLite runtime database files
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
 # Accidental PATH output file from nvm install.cmd
 Backend/npm
 

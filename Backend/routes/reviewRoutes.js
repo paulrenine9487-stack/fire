@@ -1,22 +1,29 @@
 const express = require("express");
+const { db } = require("../db/database");
+
 const router = express.Router();
-const Review = require("../models/Review");
 
 /* ================= ADD REVIEW ================= */
-router.post("/", async (req, res) => {
+router.post("/", (req, res) => {
   try {
     const { userId, name, rating, comment } = req.body;
+    const numericUserId = Number(userId);
+    const validUserId = Number.isInteger(numericUserId) && numericUserId > 0 ? numericUserId : null;
 
-    const review = new Review({
-      userId,
-      name,
-      rating,
-      comment
-    });
+    if (!comment || !String(comment).trim()) {
+      return res.status(400).json({ message: "Comment is required" });
+    }
 
-    await review.save();
+    db.prepare(
+      "INSERT INTO reviews (user_id, name, rating, comment) VALUES (?, ?, ?, ?)"
+    ).run(
+      validUserId,
+      (name || "Customer").trim(),
+      Math.min(5, Math.max(1, Number(rating) || 5)),
+      String(comment).trim()
+    );
 
-    res.json({ message: "Review added" });
+    res.status(201).json({ message: "Review added" });
   } catch (err) {
     console.error("REVIEW ERROR:", err);
     res.status(500).json({ message: "Server error" });
@@ -24,14 +31,25 @@ router.post("/", async (req, res) => {
 });
 
 /* ================= GET REVIEWS ================= */
-router.get("/", async (req, res) => {
+router.get("/", (req, res) => {
   try {
-    const reviews = await Review.find()
-      .sort({ createdAt: -1 })
-      .limit(10);
+    const rows = db
+      .prepare("SELECT * FROM reviews ORDER BY id DESC LIMIT 10")
+      .all();
 
-    res.json(reviews);
+    res.json(
+      rows.map((r) => ({
+        _id: String(r.id),
+        id: r.id,
+        userId: r.user_id,
+        name: r.name,
+        rating: r.rating,
+        comment: r.comment,
+        createdAt: r.created_at
+      }))
+    );
   } catch (err) {
+    console.error("GET REVIEWS ERROR:", err);
     res.status(500).json({ message: "Server error" });
   }
 });

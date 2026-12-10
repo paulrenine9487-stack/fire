@@ -1,64 +1,106 @@
 const express = require("express");
-const router = express.Router();
-const Cart = require("../models/Cart");
+const { db } = require("../db/database");
 
-// Quick health-check for this router
+const router = express.Router();
+
+function formatCartItem(row) {
+  return {
+    _id: String(row.id),
+    id: row.id,
+    userId: row.user_id,
+    qty: row.qty,
+    productId: {
+      _id: String(row.product_id),
+      id: row.product_id,
+      name: row.name,
+      price: Number(row.price),
+      image: row.image || "",
+      category: row.category || "General",
+      size: row.size || "medium"
+    }
+  };
+}
+
+const SELECT_CART_WITH_PRODUCT = `
+  SELECT c.id, c.user_id, c.product_id, c.qty,
+         p.name, p.price, p.image, p.category, p.size
+  FROM cart_items c
+  JOIN products p ON c.product_id = p.id
+`;
+
 router.get("/test", (req, res) => {
   res.json({ ok: true, message: "Cart route working" });
 });
 
-router.get("/:userId", async (req, res) => {
+router.get("/:userId", (req, res) => {
   try {
-    const items = await Cart.find({ userId: req.params.userId })
-      .populate("productId");
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.json([]);
+    }
 
-    res.json(items);
+    const rows = db
+      .prepare(`${SELECT_CART_WITH_PRODUCT} WHERE c.user_id = ? ORDER BY c.id DESC`)
+      .all(userId);
+
+    res.json(rows.map(formatCartItem));
   } catch (err) {
     console.error("GET CART ERROR:", err);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-router.post("/add", async (req, res) => {
+router.post("/add", (req, res) => {
   try {
-    console.log("CART BODY:", req.body);
+    const userId = Number(req.body.userId);
+    const productId = Number(req.body.productId);
+    const qtyToAdd = Math.max(1, Number(req.body.qty) || 1);
 
-    const { userId, productId } = req.body;
-
-    if (!userId || !productId) {
-      return res.status(400).json({ message: "Missing fields" });
+    if (!Number.isInteger(userId) || !Number.isInteger(productId)) {
+      return res.status(400).json({ message: "Missing or invalid fields" });
     }
 
-    const existing = await Cart.findOne({ userId, productId });
+    const user = db.prepare("SELECT id FROM users WHERE id = ?").get(userId);
+    if (!user) {
+      return res.status(404).json({ message: "User not found. Please log in again." });
+    }
+
+    const product = db.prepare("SELECT id FROM products WHERE id = ?").get(productId);
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    const existing = db
+      .prepare("SELECT id, qty FROM cart_items WHERE user_id = ? AND product_id = ?")
+      .get(userId, productId);
 
     if (existing) {
-      existing.qty += 1;
-      await existing.save();
+      db.prepare("UPDATE cart_items SET qty = ? WHERE id = ?").run(
+        existing.qty + qtyToAdd,
+        existing.id
+      );
       return res.json({ message: "Cart quantity updated" });
     }
 
-    const cartItem = new Cart({
+    db.prepare("INSERT INTO cart_items (user_id, product_id, qty) VALUES (?, ?, ?)").run(
       userId,
       productId,
-      qty: 1
-    });
-
-    await cartItem.save();
+      qtyToAdd
+    );
 
     res.status(201).json({ message: "Added to cart" });
-
   } catch (err) {
-    console.error("ADD TO CART ERROR:", err); 
+    console.error("ADD TO CART ERROR:", err);
     res.status(500).json({ message: err.message });
   }
 });
 
-/* ================= DELETE CART ITEM ================= */
-router.delete("/:cartId", async (req, res) => {
+router.delete("/:cartId", (req, res) => {
   try {
-    const deleted = await Cart.findByIdAndDelete(req.params.cartId);
+    const cartId = Number(req.params.cartId);
+    const result = db.prepare("DELETE FROM cart_items WHERE id = ?").run(cartId);
 
-    if (!deleted) {
+    if (result.changes === 0) {
       return res.status(404).json({ message: "Cart item not found" });
     }
 
@@ -69,31 +111,36 @@ router.delete("/:cartId", async (req, res) => {
   }
 });
 
-/* ================= UPDATE CART ITEM QTY ================= */
-router.put("/:cartId", async (req, res) => {
+router.put("/:cartId", (req, res) => {
   try {
+    const cartId = Number(req.params.cartId);
     const { qty } = req.body;
 
-    if (typeof qty !== "number") {
+    if (typeof qty !== "number" || Number.isNaN(qty)) {
       return res.status(400).json({ message: "Invalid qty" });
     }
 
     if (qty <= 0) {
-      // remove item if qty <= 0
-      const removed = await Cart.findByIdAndDelete(req.params.cartId);
-      if (!removed) return res.status(404).json({ message: "Cart item not found" });
+      const removed = db.prepare("DELETE FROM cart_items WHERE id = ?").run(cartId);
+      if (removed.changes === 0) {
+        return res.status(404).json({ message: "Cart item not found" });
+      }
       return res.json({ message: "Item removed from cart" });
     }
 
-    const updated = await Cart.findByIdAndUpdate(
-      req.params.cartId,
-      { qty },
-      { new: true }
-    ).populate("productId");
+    const result = db
+      .prepare("UPDATE cart_items SET qty = ? WHERE id = ?")
+      .run(qty, cartId);
 
-    if (!updated) return res.status(404).json({ message: "Cart item not found" });
+    if (result.changes === 0) {
+      return res.status(404).json({ message: "Cart item not found" });
+    }
 
-    res.json({ message: "Cart updated", item: updated });
+    const updated = db
+      .prepare(`${SELECT_CART_WITH_PRODUCT} WHERE c.id = ?`)
+      .get(cartId);
+
+    res.json({ message: "Cart updated", item: formatCartItem(updated) });
   } catch (err) {
     console.error("UPDATE CART ERROR:", err);
     res.status(500).json({ message: "Server error" });

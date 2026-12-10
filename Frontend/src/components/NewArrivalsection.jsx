@@ -1,97 +1,98 @@
-import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import StoreProductCard from "./StoreProductCard";
+import ProductGridSkeleton from "./ProductGridSkeleton";
+import Reveal from "./Reveal";
 
 export default function NewArrivalsection() {
   const [products, setProducts] = useState([]);
-  const [hovered, setHovered] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  /* ================= FETCH NEW ARRIVALS ================= */
   useEffect(() => {
-  const fetchNewArrivals = async () => {
-    try {
-      const res = await fetch(
-        "http://localhost:5000/api/products/new-arrivals"
-      );
+    const fetchNewArrivals = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/products/new-arrivals");
+        const data = await res.json();
+        setProducts(Array.isArray(data) ? data.slice(0, 4) : []);
+      } catch (err) {
+        console.error("New arrivals error:", err);
+        setProducts([]);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-      const data = await res.json();
-
-      // ✅ only latest 4 for HOME
-      const latestFour = Array.isArray(data)
-        ? data.slice(0, 4)
-        : [];
-
-      setProducts(latestFour);
-    } catch (err) {
-      console.error("New arrivals error:", err);
-      setProducts([]);
-    }
-  };
-
-  fetchNewArrivals();
-}, []);
+    fetchNewArrivals();
+  }, []);
 
   return (
     <section style={section}>
-      <h2 style={{ textAlign: "center" }}>NEW ARRIVALS</h2>
-
-      <div style={grid}>
-        {products.map(p => (
-          <Link
-            key={p._id}
-            to={`/product/${p._id}`}
-            style={{ textDecoration: "none", color: "inherit" }}
-          >
-            <div
-              style={{
-                ...card,
-                ...(hovered === p._id ? cardHover : {})
-              }}
-              onMouseEnter={() => setHovered(p._id)}
-              onMouseLeave={() => setHovered(null)}
-            >
-              <img src={p.image} alt={p.name} style={img} />
-              <h4>{p.name}</h4>
-              <p>₹{p.price}</p>
-            </div>
+      <Reveal>
+        <div style={headerRow}>
+          <div>
+            <p style={eyebrow}>FRESH THIS SEASON</p>
+            <h2 style={heading}>New Arrivals</h2>
+          </div>
+          <Link to="/new-arrivals" className="ecom-btn-outline" style={viewAllLink}>
+            See All New Arrivals →
           </Link>
-        ))}
-      </div>
+        </div>
+      </Reveal>
+
+      {loading ? (
+        <ProductGridSkeleton count={4} />
+      ) : (
+        <div style={grid}>
+          {products.map((p, idx) => (
+            <StoreProductCard
+              key={p.id || p._id}
+              product={p}
+              badgeText="NEW"
+              badgeTone="red"
+              index={idx}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-/* ================= STYLES ================= */
-
 const section = {
-  padding: 10
+  padding: "28px 0"
+};
+
+const headerRow = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-end",
+  flexWrap: "wrap",
+  gap: 12,
+  marginBottom: 18
+};
+
+const eyebrow = {
+  margin: 0,
+  fontSize: 12,
+  fontWeight: 700,
+  letterSpacing: "1px",
+  color: "var(--accent)"
+};
+
+const heading = {
+  margin: "4px 0 0",
+  fontSize: 26,
+  fontWeight: 800,
+  color: "#111827"
+};
+
+const viewAllLink = {
+  textDecoration: "none",
+  fontSize: 13.5
 };
 
 const grid = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-  gap: 25,
-  marginTop: 20
-};
-
-const card = {
-  background: "#fff",
-  borderRadius: 14,
-  padding: 20,
-  textAlign: "center",
-  cursor: "pointer",
-  boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
-  transition: "all 0.3s ease"
-};
-
-const cardHover = {
-  transform: "translateY(-6px) scale(1.03)",
-  boxShadow: "0 10px 25px rgba(0,0,0,0.15)"
-};
-
-const img = {
-  width: "100%",
-  height: 140,
-  objectFit: "contain",
-  marginBottom: 10,
-  transition: "0.3s"
+  gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+  gap: 20
 };

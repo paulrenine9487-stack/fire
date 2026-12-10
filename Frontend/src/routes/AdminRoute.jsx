@@ -1,15 +1,14 @@
 import { Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function AdminRoute({ children }) {
-  const user = JSON.parse(localStorage.getItem("user"));
+  const { user } = useAuth();
 
-  // not logged in
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  // not admin
-  if (user.role?.toLowerCase() !== "admin") {
+  if (String(user?.role || "").toLowerCase() !== "admin") {
     return <Navigate to="/home" replace />;
   }
 
