@@ -1,13 +1,30 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const rateLimit = require("express-rate-limit");
 const { db } = require("../db/database");
+const { getJwtSecret } = require("../config/jwt");
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || "deeksha_crackers_sql_secret_2026";
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many login attempts. Please try again after 15 minutes." }
+});
+
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many registration attempts. Please try again later." }
+});
 
 /* ================= REGISTER ================= */
-router.post("/register", async (req, res) => {
+router.post("/register", registerLimiter, async (req, res) => {
   try {
     const { name, email, password, confirmPassword, phone } = req.body;
 
@@ -15,11 +32,15 @@ router.post("/register", async (req, res) => {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
+    if (typeof password !== "string" || password.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters" });
+    }
+
     if (confirmPassword !== undefined && password !== confirmPassword) {
       return res.status(400).json({ message: "Passwords do not match" });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = String(email).trim().toLowerCase();
     const existingUser = await db.get("SELECT id FROM users WHERE email = ?", [
       normalizedEmail
     ]);
@@ -32,11 +53,12 @@ router.post("/register", async (req, res) => {
 
     const result = await db.run(
       "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, 'user')",
-      [name.trim(), normalizedEmail, (phone || "").trim(), hashedPassword]
+      [String(name).trim(), normalizedEmail, String(phone || "").trim(), hashedPassword]
     );
 
     const userId = result.insertId;
-    const token = jwt.sign({ id: userId, role: "user" }, JWT_SECRET, {
+    const token = jwt.sign({ id: userId, role: "user" }, getJwtSecret(), {
+      algorithm: "HS256",
       expiresIn: "1d"
     });
 
@@ -45,24 +67,24 @@ router.post("/register", async (req, res) => {
       token,
       user: {
         id: userId,
-        name: name.trim(),
+        name: String(name).trim(),
         email: normalizedEmail,
-        phone: (phone || "").trim(),
+        phone: String(phone || "").trim(),
         role: "user"
       }
     });
   } catch (err) {
-    console.error("REGISTER ERROR:", err);
+    console.error("REGISTER ERROR:", err.message);
     res.status(500).json({ message: "Registration failed" });
   }
 });
 
 /* ================= LOGIN ================= */
-router.post("/login", async (req, res) => {
+router.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== "string" || typeof password !== "string") {
       return res.status(400).json({ message: "Email and password are required" });
     }
 
@@ -83,8 +105,8 @@ router.post("/login", async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, role: user.role },
-      JWT_SECRET,
-      { expiresIn: "1d" }
+      getJwtSecret(),
+      { algorithm: "HS256", expiresIn: "1d" }
     );
 
     res.json({
@@ -98,7 +120,7 @@ router.post("/login", async (req, res) => {
       }
     });
   } catch (err) {
-    console.error("LOGIN ERROR:", err);
+    console.error("LOGIN ERROR:", err.message);
     res.status(500).json({ message: "Server error" });
   }
 });

@@ -72,14 +72,21 @@ export default function AdminDashboard() {
   }, []);
 
   const loadOrders = useCallback(async () => {
+    if (!token) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/orders`);
+      const res = await fetch(`${API_BASE_URL}/api/orders`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) {
+        setOrders([]);
+        return;
+      }
       const data = await res.json();
       setOrders(Array.isArray(data) ? data : []);
     } catch {
       setOrders([]);
     }
-  }, []);
+  }, [token]);
 
   const loadAdminBundle = useCallback(async () => {
     if (!token) return;
@@ -141,13 +148,19 @@ export default function AdminDashboard() {
     try {
       const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/status`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
         body: JSON.stringify({ status })
       });
       if (res.ok) {
         setOrders((prev) =>
           prev.map((o) => ((o.id || o._id) === orderId ? { ...o, status } : o))
         );
+      } else {
+        const data = await res.json();
+        alert(data.message || "Failed to update status");
       }
     } catch {
       alert("Failed to update status");
@@ -365,6 +378,7 @@ export default function AdminDashboard() {
           {activeTab === "smtp" && adminSettings?.smtp && (
             <AdminSmtpPanel
               initialSmtp={adminSettings.smtp}
+              token={token}
               onSave={saveSettingsSection}
               saving={savingSection}
             />

@@ -7,7 +7,9 @@ export const DEFAULT_PUBLIC_SETTINGS = {
       "Shop authentic Sivakasi green crackers, Diwali gift boxes, sparklers, flower pots, and rockets at direct wholesale prices.",
     metaKeywords: "crackers, fireworks, sivakasi crackers, diwali gift box, sparklers",
     ogImage: "/images/hero2.png",
-    canonicalUrl: "http://localhost:5173/",
+    canonicalUrl: import.meta.env.PROD
+      ? "https://fire-delta-lime.vercel.app/"
+      : "http://localhost:5173/",
     robotsIndex: true
   },
   payment: {

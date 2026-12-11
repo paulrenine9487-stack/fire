@@ -1,8 +1,31 @@
 const express = require("express");
 const nodemailer = require("nodemailer");
 const { db } = require("../db/database");
+const { authMiddleware, adminMiddleware } = require("../middleware/authMiddleware");
 
 const router = express.Router();
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatSafeOfferEmailHtml(subject, message) {
+  const safeSubject = escapeHtml(subject);
+  const safeBody = escapeHtml(message).replace(/\r?\n/g, "<br />");
+  return `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
+      <h2 style="margin-bottom: 12px;">${safeSubject}</h2>
+      <p style="margin: 0;">${safeBody}</p>
+    </div>
+  `.trim();
+}
 
 async function getSmtpConfig() {
   const keyCol = db.client === "mysql" ? "`key`" : "key";
@@ -27,16 +50,20 @@ async function getSmtpConfig() {
   };
 }
 
-/* ================= SUBSCRIBE ================= */
+/* ================= SUBSCRIBE (PUBLIC) ================= */
 router.post("/subscribe", async (req, res) => {
   try {
     const { email } = req.body;
 
-    if (!email || !String(email).trim()) {
+    if (!email || typeof email !== "string" || !email.trim()) {
       return res.status(400).json({ message: "Email required" });
     }
 
-    const normalizedEmail = String(email).trim().toLowerCase();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(normalizedEmail) || normalizedEmail.length > 254) {
+      return res.status(400).json({ message: "Invalid email address" });
+    }
+
     const exists = await db.get("SELECT id FROM subscribers WHERE email = ?", [
       normalizedEmail
     ]);
@@ -49,40 +76,59 @@ router.post("/subscribe", async (req, res) => {
 
     res.json({ message: "Subscribed successfully" });
   } catch (err) {
-    console.error("Subscribe error:", err);
+    console.error("Subscribe error:", err.message);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-/* ================= GET SUBSCRIBERS ================= */
-router.get("/subscribers", async (req, res) => {
+/* ================= GET SUBSCRIBERS (ADMIN ONLY) ================= */
+router.get("/subscribers", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const rows = await db.all(
       "SELECT id, email, created_at FROM subscribers ORDER BY id DESC"
     );
     res.json(rows);
   } catch (err) {
-    console.error("Get subscribers error:", err);
+    console.error("Get subscribers error:", err.message);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-/* ================= SEND OFFER (ADMIN) ================= */
-router.post("/send-offer", async (req, res) => {
+/* ================= SEND OFFER (ADMIN ONLY) ================= */
+router.post("/send-offer", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const { subject, message } = req.body;
-    const subscribers = await db.all("SELECT email FROM subscribers");
-    const smtp = await getSmtpConfig();
 
+    if (typeof message !== "string" || !message.trim()) {
+      return res.status(400).json({ message: "Offer message is required" });
+    }
+    if (message.trim().length > 5000) {
+      return res.status(400).json({ message: "Offer message exceeds 5000 characters" });
+    }
+    if (subject !== undefined && typeof subject !== "string") {
+      return res.status(400).json({ message: "Invalid subject format" });
+    }
+
+    const cleanSubject = (subject || "Latest Diwali Offers").replace(/[\r\n]+/g, " ").trim();
+    if (cleanSubject.length > 200) {
+      return res.status(400).json({ message: "Subject exceeds 200 characters" });
+    }
+
+    const subscribers = await db.all("SELECT email FROM subscribers");
+    const validRecipients = subscribers
+      .map((s) => String(s.email || "").trim().toLowerCase())
+      .filter((addr) => EMAIL_REGEX.test(addr));
+
+    if (validRecipients.length === 0) {
+      return res.status(400).json({ message: "No valid newsletter subscribers yet." });
+    }
+
+    const smtp = await getSmtpConfig();
     if (!smtp.user || !smtp.pass) {
       return res.status(400).json({
         message:
           "SMTP credentials not configured. Please enter SMTP User & Password in Admin > SMTP."
       });
-    }
-
-    if (subscribers.length === 0) {
-      return res.status(400).json({ message: "No newsletter subscribers yet." });
     }
 
     const transporter = nodemailer.createTransport({
@@ -95,20 +141,26 @@ router.post("/send-offer", async (req, res) => {
       }
     });
 
-    for (const sub of subscribers) {
+    const safeHtml = formatSafeOfferEmailHtml(cleanSubject, message.trim());
+    const safeFromName = String(smtp.fromName || "Deeksha Crackers").replace(/["\r\n]/g, "");
+
+    for (const recipient of validRecipients) {
       await transporter.sendMail({
-        from: `"${smtp.fromName}" <${smtp.user}>`,
-        to: sub.email,
-        subject: subject || "Latest Diwali Offers",
-        html: `<h3>${message}</h3>`
+        from: `"${safeFromName}" <${smtp.user}>`,
+        to: recipient,
+        subject: cleanSubject,
+        text: message.trim(),
+        html: safeHtml
       });
     }
 
-    res.json({ message: `Offers sent to ${subscribers.length} subscriber(s)` });
+    res.json({ message: `Offers sent to ${validRecipients.length} subscriber(s)` });
   } catch (err) {
-    console.error("Send offer error:", err);
-    res.status(500).json({ message: err.message || "Failed to send emails" });
+    console.error("Send offer error:", err.message);
+    res.status(500).json({ message: "Failed to send emails" });
   }
 });
 
 module.exports = router;
+module.exports.escapeHtml = escapeHtml;
+module.exports.formatSafeOfferEmailHtml = formatSafeOfferEmailHtml;

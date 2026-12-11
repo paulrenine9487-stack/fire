@@ -415,7 +415,7 @@ export function AdminPaymentPanel({ initialPayment, onSave, saving }) {
   );
 }
 
-export function AdminSmtpPanel({ initialSmtp, onSave, saving }) {
+export function AdminSmtpPanel({ initialSmtp, token, onSave, saving }) {
   const [smtp, setSmtp] = useState(initialSmtp);
   useEffect(() => {
     setSmtp(initialSmtp);
@@ -433,7 +433,10 @@ export function AdminSmtpPanel({ initialSmtp, onSave, saving }) {
     try {
       const res = await fetch(`${API_BASE_URL}/api/newsletter/send-offer`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
         body: JSON.stringify(offer)
       });
       const data = await res.json();

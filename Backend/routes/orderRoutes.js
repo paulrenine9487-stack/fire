@@ -1,7 +1,15 @@
 const express = require("express");
 const { db } = require("../db/database");
+const { authMiddleware, adminMiddleware } = require("../middleware/authMiddleware");
 
 const router = express.Router();
+const ALLOWED_ORDER_STATUSES = new Set([
+  "Placed",
+  "Packed",
+  "Shipped",
+  "Delivered",
+  "Cancelled"
+]);
 
 async function attachOrderItems(orders) {
   const results = [];
@@ -111,28 +119,33 @@ router.get("/user/:id", async (req, res) => {
   }
 });
 
-/* ================= ALL ORDERS ================= */
-router.get("/", async (req, res) => {
+/* ================= ALL ORDERS (ADMIN ONLY) ================= */
+router.get("/", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const orders = await db.all("SELECT * FROM orders ORDER BY id DESC");
     res.json(await attachOrderItems(orders));
   } catch (err) {
-    console.error("ALL ORDERS ERROR:", err);
+    console.error("ALL ORDERS ERROR:", err.message);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-/* ================= UPDATE ORDER STATUS ================= */
-router.put("/:id/status", async (req, res) => {
+/* ================= UPDATE ORDER STATUS (ADMIN ONLY) ================= */
+router.put("/:id/status", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const orderId = Number(req.params.id);
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      return res.status(400).json({ message: "Invalid order ID" });
+    }
+
     const { status } = req.body;
-    if (!status) {
-      return res.status(400).json({ message: "Status is required" });
+    const normalizedStatus = typeof status === "string" ? status.trim() : "";
+    if (!ALLOWED_ORDER_STATUSES.has(normalizedStatus)) {
+      return res.status(400).json({ message: "Invalid order status" });
     }
 
     const result = await db.run("UPDATE orders SET status = ? WHERE id = ?", [
-      String(status).trim(),
+      normalizedStatus,
       orderId
     ]);
 
@@ -140,9 +153,9 @@ router.put("/:id/status", async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
-    res.json({ message: "Order status updated", status });
+    res.json({ message: "Order status updated", status: normalizedStatus });
   } catch (err) {
-    console.error("UPDATE ORDER STATUS ERROR:", err);
+    console.error("UPDATE ORDER STATUS ERROR:", err.message);
     res.status(500).json({ message: "Server error" });
   }
 });

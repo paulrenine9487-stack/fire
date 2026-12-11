@@ -1,9 +1,13 @@
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
 require("dotenv").config();
 
+const { assertJwtConfigured } = require("./config/jwt");
 const { db } = require("./db/database");
 const { seedDatabase } = require("./db/seed");
+
+assertJwtConfigured();
 
 const app = express();
 const isProd = process.env.NODE_ENV === "production";
@@ -12,27 +16,52 @@ if (isProd) {
   app.set("trust proxy", 1);
 }
 
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"]
+      }
+    },
+    frameguard: { action: "deny" },
+    noSniff: true,
+    referrerPolicy: { policy: "no-referrer" },
+    crossOriginResourcePolicy: { policy: "cross-origin" }
+  })
+);
+
 const configuredOrigins = (process.env.FRONTEND_URL || "")
   .split(",")
   .map((u) => u.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
-const devOrigins = isProd ? [] : ["http://localhost:5173", "http://localhost:5174"];
-const allowedOrigins = Array.from(new Set([...configuredOrigins, ...devOrigins]));
+const defaultProdOrigins =
+  isProd && configuredOrigins.length === 0
+    ? ["https://fire-delta-lime.vercel.app"]
+    : [];
 
-app.use(
-  cors({
-    origin: function (origin, callback) {
-      if (!origin) return callback(null, true);
-      const normalized = origin.replace(/\/$/, "");
-      if (allowedOrigins.includes(normalized) || (!isProd && allowedOrigins.length === 0)) {
-        return callback(null, true);
-      }
-      return callback(new Error("CORS policy: Origin not allowed"));
-    },
-    credentials: true
-  })
+const devOrigins = isProd ? [] : ["http://localhost:5173", "http://localhost:5174"];
+const allowedOrigins = Array.from(
+  new Set([...configuredOrigins, ...defaultProdOrigins, ...devOrigins])
 );
+
+const corsOptions = {
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, true);
+    const normalized = origin.replace(/\/$/, "");
+    if (allowedOrigins.includes(normalized)) {
+      return callback(null, true);
+    }
+    return callback(new Error("CORS policy: Origin not allowed"));
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: true,
+  optionsSuccessStatus: 204
+};
+
+app.use(cors(corsOptions));
 
 app.use(express.json({ limit: "20mb" }));
 app.use(express.urlencoded({ limit: "20mb", extended: true }));

@@ -1,25 +1,30 @@
 const jwt = require("jsonwebtoken");
-
-const JWT_SECRET = process.env.JWT_SECRET || "deeksha_crackers_sql_secret_2026";
+const { getJwtSecret } = require("../config/jwt");
 
 const authMiddleware = (req, res, next) => {
-  const token = req.header("Authorization")?.replace("Bearer ", "");
+  const authHeader = req.header("Authorization") || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
 
   if (!token) {
-    return res.status(401).json({ message: "No token" });
+    return res.status(401).json({ message: "Authentication required" });
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: ["HS256"]
+    });
     req.user = decoded;
     next();
   } catch (err) {
+    if (err.name === "TokenExpiredError") {
+      return res.status(401).json({ message: "Token expired" });
+    }
     return res.status(401).json({ message: "Invalid token" });
   }
 };
 
 const adminMiddleware = (req, res, next) => {
-  if (req.user.role !== "admin") {
+  if (!req.user || String(req.user.role || "").toLowerCase() !== "admin") {
     return res.status(403).json({ message: "Admin only" });
   }
   next();
